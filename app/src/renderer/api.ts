@@ -34,6 +34,7 @@ export interface Skill {
 }
 
 export interface LmxBridge {
+  web?: boolean;
   skills(): Promise<Skill[] | null>;
   skillPick(): Promise<string[] | null>;
   skillImport(path: string): Promise<{ skill?: Skill; error?: string } | null>;

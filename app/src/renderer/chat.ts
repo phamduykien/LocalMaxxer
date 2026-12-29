@@ -425,7 +425,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         : imageMode
           ? h('button', { class: 'ctl-item power', type: 'button', onclick: () => { closeTbMenu(); send({ type: 'unload' }); } }, icon('power', 14), 'Offload Qwen-Image-2.1')
           : h('div', { class: 'ctl-empty' }, loading ? 'Loading…' : 'Pick a model to load it now');
-    const imageItem = imageDone(iv)
+    const imageItem = !window.lmx.web && imageDone(iv)
       ? [h('div', { class: 'ctl-sep-label' }, 'Image generation'),
          h('button', { class: `ctl-item ${imageMode ? 'on' : ''}`, type: 'button', disabled: !!imageRun || !!active || loading, title: 'Only one model runs at a time: this offloads the chat model', onclick: () => { closeTbMenu(); send({ type: 'image_load' }); loadedId = null; setSideMode('image'); } },
            h('span', { class: 'ctl-item-name' }, 'Qwen-Image-2.1 Turbo'),
@@ -517,7 +517,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     );
     const ws = folderOf() ?? '';
     const wsName = ws.split(/[\\/]/).filter(Boolean).pop() ?? ws;
-    const canTools = m?.tools !== false;
+    const canTools = !window.lmx.web && m?.tools !== false;
     const tOn = chatTools() && canTools;
     const toolsPop = !canTools ? h('button', { class: 'ctl-icon', type: 'button', disabled: true, 'data-tip': `Tools: ${short(m)} can only chat for now` }, icon('wrench', 16)) : iconPop({
       icon: 'wrench', tip: tOn ? 'Tools: on' : 'Tools: off', on: tOn, off: !tOn, width: 310,
@@ -645,7 +645,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           }],
         });
     ctlRow.replaceChildren(
-      ...(vid || pcNow ? [] : [toolsPop, ...(folderPop ? [folderPop] : [])]), thinkPop, ...(turboPop ? [turboPop] : []), ...(vid ? [] : [pcPop]), ...(vid || pcNow ? [] : [...(permPop ? [permPop] : [])]), ...(canSkill() ? [skillMenu.el] : []),
+      ...(window.lmx.web || vid || pcNow ? [] : [toolsPop, ...(folderPop ? [folderPop] : [])]), thinkPop, ...(turboPop ? [turboPop] : []), ...(window.lmx.web || vid ? [] : [pcPop]), ...(vid || pcNow ? [] : [...(permPop ? [permPop] : [])]), ...(canSkill() ? [skillMenu.el] : []),
       h('span', { class: 'ctl-sep' }),
       h('div', { class: 'ctl-anchor' }, modelChip, pickerMenu), ctxSel,
       h('span', { class: 'ctl-spacer' }), ctxWrap,
@@ -657,12 +657,12 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     input.placeholder = isPcChat() ? (current?.messages.length ? 'Tell Qwen 4 what to do next' : 'Tell Qwen 4 what to do, like “open Notepad and write a shopping list”') : isVideoChat() ? (current?.messages.length ? 'Ask for changes to the video' : 'Describe your video') : `Message ${short(m).replace(/^(DeepSeek)\b.*/, '$1')}`;
   }
 
-  const canSkill = () => !isVideoChat() && !isPcChat() && !current?.jobId;
+  const canSkill = () => !window.lmx.web && !isVideoChat() && !isPcChat() && !current?.jobId;
   const idleMins = () => store.load<number>('idleMins', 15);
   const sendIdle = () => send({ type: 'config', idle_unload_secs: idleMins() * 60 });
   let clearArmed = false;
   let clearTimer: number | undefined;
-  let section = 'about';
+  let section = window.lmx.web ? 'model' : 'about';
 
   function clearAllChats() {
     if (active) return;
@@ -748,7 +748,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         iconBtn('sidebar', `Hide sidebar (${KEY}B)`, () => setCollapsed(true)),
       ),
     ),
-    sideTabs,
+    window.lmx.web ? null : sideTabs,
     searchRow,
     chatList,
     h('div', { class: 'side-foot settings-foot' }, modelsNav),
@@ -771,7 +771,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       { group: 'Actions', title: 'Settings', icon: 'gear', run: () => showView('models') },
       { group: 'Actions', title: 'Open the side panel', icon: 'sidebar', run: () => { if (current?.messages.length) panel.show(); else toast('Open a chat first. The side panel shows what the AI did in it.'); } },
     ];
-    out.push(...actions.filter((a) => !ql || a.title.toLowerCase().includes(ql)));
+    out.push(...actions.filter(a => (!window.lmx.web || ['plus', 'gear'].includes(a.icon)) && (!ql || a.title.toLowerCase().includes(ql))));
     const found = !ql
       ? chats.slice(0, 8).map((c) => ({ c, sub: groupLabel(c.updated) }))
       : chats
@@ -1681,7 +1681,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     return h('div', { class: 'msg assistant' }, h('div', { class: 'avatar' }, logo(24)), h('div', { class: 'msg-body' }, h('div', { class: 'think-slot' }, thinkEl(m, false)), body, actions));
   }
 
-  const SECTIONS: [string, string, string][] = [
+  const allSections: [string, string, string][] = [
     ['about', 'info', 'Version & Updates'],
     ['model', 'memory', 'Model & memory'],
     ['models', 'layers', 'Models'],
@@ -1693,6 +1693,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     ['storage', 'folder', 'Storage'],
     ['pc', 'cpu', `This ${PC}`],
   ];
+
+  const SECTIONS = allSections.filter(([id]) => !window.lmx.web || !['about', 'agent', 'privacy'].includes(id));
 
   function memBar(label: string, usedMb: number | null, totalGb: number | null, note: string): HTMLElement {
     const used = usedMb === null ? null : usedMb / 1024;
@@ -1753,7 +1755,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             rowActions(m, vid, fits),
           );
         }),
-        imageRow(t.image),
+        window.lmx.web ? null : imageRow(t.image),
       ));
     };
     const imageRow = (v: string): HTMLElement => {
@@ -1820,7 +1822,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       onclick: () => { if (lm) unloadModel(); else if (cm) loadModel(cm.id); },
     }, h('span', { class: 'knob' }));
     const sec = (id: string, ic: string, title: string, ...body: (HTMLElement | null)[]) =>
-      h('section', { class: 'set-sec', id: `set-${id}`, 'data-sec': id }, h('h3', { class: 'set-h' }, icon(ic, 16), title), ...body);
+      !SECTIONS.some(([key]) => key === id) ? null : h('section', { class: 'set-sec', id: `set-${id}`, 'data-sec': id }, h('h3', { class: 'set-h' }, icon(ic, 16), title), ...body);
     const nav = h('nav', { class: 'set-nav' },
       h('button', { class: 'set-back', type: 'button', onclick: () => showView('chat') }, icon('chevron', 14), 'Back to chat'),
       ...SECTIONS.map(([id, ic, label]) => h('button', {
@@ -1842,7 +1844,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             memBar('RAM', mem.ram_mb, ctx.hw.ram.total_gb, 'Model files and working memory used by the engine'),
             memBar('Graphics memory', mem.vram_mb, g ? g.vram_gb : null, gpuOff ? `Not used: ${gpuOff}` : 'Model layers and the expert cache on the GPU'),
           ),
-          setRow('Maximum speed', maxSpeed ? `On, for every model. Turn it off if your ${PC} gets too loud or hot.` : 'Off: quieter and cooler, but slower, most of all with long prompts.', h('button', {
+          window.lmx.web ? null : setRow('Maximum speed', maxSpeed ? `On, for every model. Turn it off if your ${PC} gets too loud or hot.` : 'Off: quieter and cooler, but slower, most of all with long prompts.', h('button', {
             class: `switch ${maxSpeed ? 'on' : ''}`, role: 'switch', 'aria-checked': String(maxSpeed), type: 'button', disabled: !!active,
             onclick: async () => { const p = await window.lmx.perf({ maxSpeed: !maxSpeed }); maxSpeed = !!p?.maxSpeed; toast(maxSpeed ? 'Maximum speed on. The engine restarted.' : 'Maximum speed off. The engine restarted.'); renderModels(); },
           }, h('span', { class: 'knob' }))),
@@ -1950,7 +1952,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       ),
       sec('storage', 'folder', 'Storage',
         h('div', { class: 'card set-card' },
-          setRow('Model files folder', modelsFolder(), h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { const err = await chooseFolder(); if (err) toast(err); renderModels(); } }, 'Change')),
+          setRow('Model files folder', modelsFolder(), window.lmx.web ? null : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { const err = await chooseFolder(); if (err) toast(err); renderModels(); } }, 'Change')),
         ),
       ),
       sec('pc', 'cpu', `This ${PC}`,
@@ -2090,7 +2092,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       el.replaceChildren(
         sel ? h('span', { class: 'badge accent' }, 'In chat') : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { pickThis(); renderModels(); } }, 'Use in chat'),
                 h('button', { class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), type: 'button', disabled: loading || !!active, title: on ? 'Turn off and free the memory' : 'Turn on now', onclick: () => { if (on) unloadModel(); else { pickThis(); loadModel(m.id); } } }, h('span', { class: 'knob' })),
-        ib('folder', `Show in folder · ${s.dir}`, () => void window.lmx.reveal(s.model, s.variant)),
+        ...(window.lmx.web ? [] : [ib('folder', `Show in folder · ${s.dir}`, () => void window.lmx.reveal(s.model, s.variant))]),
         ib('trash', armed ? 'Click again to delete these files' : 'Delete files', () => {
           if (!armed) {
             armed = true;

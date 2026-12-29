@@ -573,6 +573,36 @@ See [Uninstall](#uninstall). It asks before it deletes your downloaded models an
 ### How Do I Update LocalMaxxer?
 Open **Settings > Version & Updates** and click *Check for updates*. It works the same on Windows, Mac and Linux. Your models, chats and settings are kept.
 
+## Headless web UI
+
+[Hướng dẫn cài đặt và sử dụng bản web bằng tiếng Việt](README-WEB.md)
+
+Run the Electron chat interface in a browser while a Linux server handles inference and model downloads. The server needs Node.js 22 or newer, npm, Rust with Cargo, a C linker, glslang and a working Vulkan driver. No Electron or display server is required.
+
+From the repository root on the server, run
+
+```sh
+export LMX_GLSLANG="$(command -v glslang || command -v glslangValidator)"
+cargo build --locked --release --manifest-path engine/Cargo.toml
+cd app
+npm ci
+npm run web
+```
+
+If you already have a compatible engine, skip the Cargo build and set `LMX_ENGINE` to its absolute path. Set `LMX_MODELS` to reuse an existing models folder. The default is the repository's `models/` directory. Downloader state lives in `~/.localmaxxer-web` unless you set `LMX_PROFILE`.
+
+On your client computer, leave this SSH tunnel running
+
+```sh
+ssh -N -L 8787:127.0.0.1:8787 user@server
+```
+
+Open the full URL printed by the server in a modern browser, including the secret after `#`. The token changes on each restart. Keep the URL and logs private. The server listens only on IPv4 loopback. To use another port, set `LMX_PORT` and adjust the tunnel accordingly.
+
+Use one browser tab per server. All connected clients share the engine, streamed replies and model files. Anyone with the token and access to the port can manage models, including deleting them. Use a dedicated browser origin for each server because chat history, settings and attachments are saved unencrypted in browser local storage, subject to its quota. Clearing site data removes them.
+
+The web UI supports hardware setup, built-in model downloads, streaming chat, text and image attachments, and themes. Desktop automation, agent tools, jobs, image and video generation, PIN protection and desktop updates are unavailable. Run `npm run test:web` inside `app/` for a smoke test with a simulated engine.
+
 ## Build From Source
 
 <table>

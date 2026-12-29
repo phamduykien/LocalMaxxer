@@ -15,7 +15,7 @@ export interface OnboardResult {
 }
 
 type Step = 'welcome' | 'scan' | 'pc' | 'theme' | 'models' | 'lock' | 'access' | 'ready';
-const STEPS: Step[] = ['welcome', 'scan', 'pc', 'theme', 'models', 'lock', ...(PC === 'Mac' ? ['access' as Step] : []), 'ready'];
+const STEPS: Step[] = window.lmx.web ? ['welcome', 'scan', 'pc', 'theme', 'models', 'ready'] : ['welcome', 'scan', 'pc', 'theme', 'models', 'lock', ...(PC === 'Mac' ? ['access' as Step] : []), 'ready'];
 
 export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: OnboardResult) => void): void {
   let hw: HwReport | null = null;
@@ -46,11 +46,11 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
         h('div', { class: 'hero-logo' }, logo(64)),
         h('h1', { class: 'hero-title' }, 'Welcome to LocalMaxxer'),
         h('p', { class: 'lead' },
-          mac ? 'Run large AI models privately on the Mac you already have. LocalMaxxer adapts to your chip and how much memory it has.' : 'Run large AI models privately on the PC you already have. LocalMaxxer is tuned for the most common setup — an 8GB graphics card and 16GB of RAM — and adapts to yours.'),
+          window.lmx.web ? 'Run models on your server and chat from this browser. The hardware scan checks the server.' : mac ? 'Run large AI models privately on the Mac you already have. LocalMaxxer adapts to your chip and how much memory it has.' : 'Run large AI models privately on the PC you already have. LocalMaxxer is tuned for the most common setup — an 8GB graphics card and 16GB of RAM — and adapts to yours.'),
         h('div', { class: 'feature-row' },
           feature('gpu', mac ? 'Built for Apple Silicon' : 'Built for 8GB GPUs', 'Smart loading runs big models on everyday hardware.'),
           feature('gauge', 'Tuned to your hardware', 'A quick speed test finds the best setup for you.'),
-          feature('layers', 'Private & offline', `Models run on your ${PC}, and your chats stay there.`),
+          window.lmx.web ? feature('layers', 'Browser history', 'Chats are saved in this browser and sent to your server for inference.') : feature('layers', 'Private & offline', `Models run on your ${PC}, and your chats stay there.`),
         ),
         h('div', { class: 'actions' },
           h('button', { class: 'btn btn-primary btn-lg', onclick: () => show('scan') }, 'Scan my hardware', icon('arrowRight', 18)),
@@ -293,7 +293,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
               on ? h('span', { class: 'om-check' }, icon('check', 15)) : null,
             );
           }),
-          imageRow(t.image),
+          window.lmx.web ? null : imageRow(t.image),
         );
       }));
     };
@@ -311,7 +311,7 @@ export function runOnboarding(root: HTMLElement, startAt: Step, onDone: (r: Onbo
             if (pick[1]) store.save(`variant.${pick[0]}`, pick[1]);
           }
           if (imgPick) startImageDownload(imgPick);
-          show('lock');
+          show(window.lmx.web ? 'ready' : 'lock');
         } }, 'Continue', icon('arrowRight', 16)),
       ),
     );
