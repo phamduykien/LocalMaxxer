@@ -83,6 +83,14 @@ export function watch(el: HTMLElement, render: () => void): void {
 const gb = (b: number) => `${fmt(b / 1e9, 1)} GB`;
 const size = (b: number) => (b >= 1e9 ? gb(b) : `${fmt(b / 1e6)} MB`);
 
+export function ramDiskSummary(): HTMLElement {
+  const list = h('div', { class: 'set-sub' });
+  watch(list, () => {
+    list.textContent = items.flatMap(s => (s.ramFiles ?? []).map(f => `${f.name} (${size(f.bytes)})`)).join(' · ');
+  });
+  return list;
+}
+
 function eta(s: DlState): string {
   if (s.speed <= 0) return '';
   const secs = (s.total - s.done) / s.speed;

@@ -4,6 +4,18 @@
 
 Để chạy trên Colab, chọn runtime GPU hỗ trợ Vulkan, thêm `NGROK_AUTHTOKEN` vào **Secrets** và chọn **Run all**. Ô cuối tạo URL HTTPS tạm thời. Hãy dùng runtime cho phép tương tác chính qua web theo [quy định Colab](https://research.google.com/colaboratory/faq.html). Các bước bên dưới dành cho máy chủ Linux tự quản lý.
 
+### Tự động dùng RAMDisk khi SSD thiếu chỗ
+
+Tính năng mặc định tắt. Bật `USE_RAMDISK` ở ô **3b** trước khi khởi động hoặc đổi trực tiếp trong **Settings → Storage → Automatic RAM disk**. Lựa chọn trong web có hiệu lực cho các lượt tải tiếp theo đến khi server khởi động lại. Nếu đã gặp lỗi thiếu chỗ, bật tính năng rồi bấm **Retry**.
+
+Khi bạn chọn tải một model, LocalMaxxer kiểm tra các tệp còn thiếu và ưu tiên SSD. Nếu thiếu chỗ, ứng dụng chọn nhóm tệp mới có tổng dung lượng nhỏ nhất đủ bù phần thiếu và vừa với `/dev/shm`. Ứng dụng chừa 16 GiB RAM cho hệ thống và engine, cùng 256 MiB dự phòng. Nếu không có nhóm phù hợp, quá trình tải dừng và báo lỗi. Một tệp đơn lẻ phải nằm trọn trên một thiết bị.
+
+Ví dụ, nếu còn 235 GB SSD và đủ RAM, bản DeepSeek UD-IQ1_S sẽ dùng RAM cho tệp thứ 4 (24,36 GB). Model nhỏ hơn vẫn có thể nằm hoàn toàn trên SSD. Xem tên và dung lượng tệp được chọn ở **Settings → Storage**.
+
+Tắt RAMDisk hoặc dừng web vẫn giữ các tệp đang có. Xóa model trong ứng dụng để giải phóng RAM. Khi runtime bị xóa, các tệp trong RAM và ổ đĩa tạm cũng mất. Nếu dùng thư mục model trên ổ đĩa lâu dài, hãy tải lại các tệp RAM đã mất.
+
+### Máy chủ Linux
+
 LocalMaxxer Web chạy model trên máy chủ và hiển thị giao diện chat trong trình duyệt trên máy cá nhân. Máy chủ không cần màn hình, môi trường desktop hay Electron.
 
 Hướng dẫn này dùng máy chủ Linux và kết nối SSH. Nếu đã có sẵn tệp thực thi `lmx-engine` tương thích, bạn có thể bỏ qua bước biên dịch engine.
@@ -102,6 +114,7 @@ Trong URL mở trên trình duyệt, đổi `:8787` thành `:9000` và giữ ngu
 | Biến | Mặc định trên Linux | Công dụng |
 | --- | --- | --- |
 | `LMX_PORT` | `8787` | Cổng web trên máy chủ |
+| `LMX_RAMDISK` | Không đặt | Linux dùng `0` để hiện công tắc ở trạng thái tắt, `1` để bật sẵn. Bỏ biến này để ẩn công tắc. |
 | `LMX_ENGINE` | `engine/target/release/lmx-engine` | Tệp thực thi engine |
 | `LMX_MODELS` | `models/` ở thư mục gốc dự án | Thư mục chứa model |
 | `LMX_PROFILE` | `~/.localmaxxer-web` | Danh mục và trạng thái tải model |

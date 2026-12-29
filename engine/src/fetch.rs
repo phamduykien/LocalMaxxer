@@ -107,6 +107,7 @@ struct Part {
     name: String,
     bytes: u64,
     sha: String,
+    ram: bool,
 }
 
 struct Job {
@@ -170,7 +171,7 @@ fn read_job(file: &Path) -> Result<Job, String> {
     let text = |j: &Json, k: &str| j.str_of(k).unwrap_or("").to_string();
     let mut parts = Vec::new();
     for f in j.get("files").and_then(|f| f.as_arr()).unwrap_or(&[]) {
-        let p = Part { url: text(f, "url"), name: text(f, "name"), bytes: f.num_of("bytes").unwrap_or(0.0) as u64, sha: text(f, "sha256") };
+        let p = Part { url: text(f, "url"), name: text(f, "name"), bytes: f.num_of("bytes").unwrap_or(0.0) as u64, sha: text(f, "sha256"), ram: f.bool_of("ram").unwrap_or(false) };
         if !p.url.starts_with("https://") && !p.url.starts_with("http://127.0.0.1:") || !plain(&p.name) || p.bytes == 0 || p.sha.len() != 64 {
             return Err("the download list is not valid".into());
         }
@@ -507,10 +508,22 @@ fn fetch(p: &Part, dir: &Path, board: &Board) -> Result<(), String> {
             return Ok(());
         }
         board.done.store(before, Ordering::Relaxed);
-        fs::remove_file(&end).map_err(|_| format!("{} is damaged and in use. Turn the model off, then press Try again.", p.name))?;
+        if p.ram && end.is_symlink() {
+            // Keep the RAM disk destination when repairing a verified file.
+            if path.symlink_metadata().is_ok() {
+                return Err(format!("A partial download already exists for {}.", p.name));
+            }
+            fs::rename(&end, &path).map_err(|e| disk_word(&e))?;
+            File::create(&path).map_err(|e| disk_word(&e))?;
+        } else {
+            fs::remove_file(&end).map_err(|_| format!("{} is damaged and in use. Turn the model off, then press Try again.", p.name))?;
+        }
         let _ = fs::remove_file(&kept);
     }
     for again in [false, true] {
+        if p.ram && !path.is_symlink() {
+            return Err(format!("RAM disk link missing for {}. Press Try again.", p.name));
+        }
         let mut sums = fs::read(&sums_path).unwrap_or_default();
         if sums.len() as u64 != blocks * 16 || !path.exists() {
             let _ = fs::remove_file(side(&path, ".sha"));
@@ -575,7 +588,13 @@ fn fetch(p: &Part, dir: &Path, board: &Board) -> Result<(), String> {
             let _ = fs::remove_file(side(&path, ".sha"));
             return Ok(());
         }
-        for f in [&path, &sums_path, &side(&path, ".sha")] {
+        if p.ram && path.is_symlink() {
+            // Drop corrupt bytes without losing the link and retrying on the SSD.
+            File::create(&path).map_err(|e| disk_word(&e))?;
+        } else {
+            let _ = fs::remove_file(&path);
+        }
+        for f in [&sums_path, &side(&path, ".sha")] {
             let _ = fs::remove_file(f);
         }
         board.done.store(before, Ordering::Relaxed);

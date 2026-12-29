@@ -34,6 +34,8 @@ export interface Skill {
 }
 
 export interface LmxBridge {
+  ramDisk?: boolean;
+  setRamDisk?(enabled: boolean): Promise<boolean | null>;
   web?: boolean;
   skills(): Promise<Skill[] | null>;
   skillPick(): Promise<string[] | null>;
@@ -109,6 +111,7 @@ export interface AgentSettings {
 export type DlStatus = 'missing' | 'downloading' | 'checking' | 'verifying' | 'preparing' | 'paused' | 'done' | 'error';
 
 export interface DlState {
+  ramFiles?: { name: string; bytes: number }[];
   model: string;
   variant: string;
   label: string;

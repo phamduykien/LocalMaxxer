@@ -11,7 +11,7 @@
   "desktopName": "localmaxxer.desktop",
   "scripts": {
     "web": "npm run build && node dist/main/web.js",
-    "test:web": "npm run build && node --test test/web.cjs",
+    "test:web": "npm run build && node --test test/web.cjs test/ramdisk.cjs",
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },

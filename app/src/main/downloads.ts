@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
+import type { RamDisk } from './ramdisk';
 
 export interface FileSpec {
   path: string;
@@ -151,6 +152,7 @@ VARIANTS.push({
 export type DlStatus = 'missing' | 'downloading' | 'checking' | 'verifying' | 'preparing' | 'paused' | 'done' | 'error';
 
 export interface DlState {
+  ramFiles?: { name: string; bytes: number }[];
   model: string;
   variant: string;
   label: string;
@@ -253,6 +255,7 @@ function alive(pid: number): boolean {
 }
 
 export interface DownloaderPaths {
+  ramDisk?: RamDisk;
   home: () => string;
   engine: () => string;
   app: () => string;
@@ -382,7 +385,7 @@ export class Downloads extends EventEmitter {
     return { model: v.model, variant: v.id, label: v.label, note: v.note, status: 'missing', done: 0, total: total(v), speed: 0, error: null, wait: null, room: null, dir: this.dirOf(v), drafter: !!v.drafter };
   }
 
-  async scan(v: VariantSpec): Promise<DlState> {
+  async scan(v: VariantSpec, remaining?: Map<string, number>): Promise<DlState> {
     const now = this.live.get(key(v));
     if (now) return now.state;
     const before = this.states.get(key(v));
@@ -395,9 +398,12 @@ export class Downloads extends EventEmitter {
         continue;
       }
       complete = false;
-      done += await partDone(path.join(this.dirOf(v), nameOf(f)), f.bytes);
+      const partial = await partDone(path.join(this.dirOf(v), nameOf(f)), f.bytes);
+      done += partial;
+      remaining?.set(nameOf(f), f.bytes - partial);
     }
     const s = { ...this.base(v), done, status: (complete ? 'done' : done > 0 ? 'paused' : 'missing') as DlStatus };
+    if (this.paths.ramDisk) s.ramFiles = this.paths.ramDisk.files(s.dir, v);
     if (before?.status === 'error' && !complete) {
       s.status = 'error';
       s.error = before.error;
@@ -525,6 +531,7 @@ export class Downloads extends EventEmitter {
   }
 
   private async finish(l: Live, status: DlStatus, error: string | null, room: DlState['room'] = null): Promise<void> {
+    this.paths.ramDisk?.release(l.state.dir);
     this.live.delete(key(l.variant));
     this.states.delete(key(l.variant));
     this.clear(l.variant);
@@ -546,7 +553,12 @@ export class Downloads extends EventEmitter {
         this.tell(await this.scan(v));
         continue;
       }
+      if (this.paths.ramDisk && (!r || !alive(r.pid))) {
+        await this.start(v.model, v.id);
+        continue;
+      }
       const s = { ...(await this.scan(v)), status: 'checking' as DlStatus, error: null };
+      this.paths.ramDisk?.reserve(s.dir, v);
       const l = this.track(v, s);
       this.tell(s);
       if (r && Date.now() - r.beat < SILENT_MS && alive(r.pid)) continue;
@@ -601,6 +613,7 @@ export class Downloads extends EventEmitter {
         failed = true;
       }
     };
+    this.paths.ramDisk?.remove(dir, v);
     const own = await this.traces(dir, v.files.map(nameOf));
     for (const f of own.files) await drop(f);
     if (!failed) for (const p of own.empty) await fsp.rmdir(p).catch(() => {});
@@ -622,7 +635,8 @@ export class Downloads extends EventEmitter {
     const v = this.find(model, variant);
     if (!v || this.live.has(key(v))) return;
     this.states.delete(key(v));
-    const s = await this.scan(v);
+    const remaining = new Map<string, number>();
+    const s = await this.scan(v, remaining);
     if (this.live.has(key(v))) return;
     if (s.status === 'done' && !recheck) {
       this.tell(s);
@@ -637,7 +651,11 @@ export class Downloads extends EventEmitter {
       const need = Math.max(0, s.total - s.done) + (v.spare ?? 0);
       const st = await fsp.statfs(this.dirOf(v));
       const free = Number(st.bavail) * Number(st.bsize);
-      if (free < need + 1e9) {
+      if (this.paths.ramDisk) {
+        this.paths.ramDisk.prepare(s.dir, v, remaining, free);
+        s.ramFiles = this.paths.ramDisk.files(s.dir, v);
+        this.tell(s);
+      } else if (free < need + 1e9) {
         await fail(`Not enough disk space. This needs ${((need + 1e9) / 1e9).toFixed(1)} GB free and the drive has ${(free / 1e9).toFixed(1)} GB.`, { need: need + 1e9, free });
         await fsp.rmdir(this.dirOf(v)).catch(() => {});
         await fsp.rmdir(path.dirname(this.dirOf(v))).catch(() => {});
@@ -645,7 +663,11 @@ export class Downloads extends EventEmitter {
       }
       await fsp.mkdir(this.paths.home(), { recursive: true });
       this.clear(v);
-      const job = { model: v.model, variant: v.id, dir: this.dirOf(v), repo: v.repo, revision: v.revision, after: v.after ?? '', app: this.paths.app(), recheck, files: v.files.map((f) => ({ name: nameOf(f), url: fileUrl(v, f), bytes: f.bytes, sha256: f.sha256 })) };
+      const files = v.files.map(f => ({
+        name: nameOf(f), url: fileUrl(v, f), bytes: f.bytes, sha256: f.sha256,
+        ram: s.ramFiles?.some(r => r.name === nameOf(f)),
+      }));
+      const job = { model: v.model, variant: v.id, dir: this.dirOf(v), repo: v.repo, revision: v.revision, after: v.after ?? '', app: this.paths.app(), recheck, files };
       await fsp.writeFile(this.jobOf(v) + '.new', JSON.stringify(job, null, 1));
       await fsp.rename(this.jobOf(v) + '.new', this.jobOf(v));
       if (l.stopping) {

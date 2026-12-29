@@ -18,7 +18,7 @@ test('web UI, access token, chat event stream and command restrictions', { timeo
     require('./dist/main/web.js');
   `], {
     cwd: join(__dirname, '..'),
-    env: { ...process.env, LMX_PORT: '0', LMX_PROFILE: dir, LMX_MODELS: dir },
+    env: { ...process.env, LMX_PORT: '0', LMX_PROFILE: dir, LMX_MODELS: dir, LMX_RAMDISK: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const exited = once(child, 'exit');
@@ -42,6 +42,11 @@ test('web UI, access token, chat event stream and command restrictions', { timeo
     assert.equal((await fetch(origin + url, { method: 'POST' })).status, 403);
   }
   assert.ok((await rpc('downloads')).items.length);
+  if (process.platform === 'linux') {
+    assert.equal(await rpc('ramDisk', true), true);
+    assert.equal(await rpc('ramDisk', 'yes'), null);
+    assert.equal(await rpc('ramDisk', false), false);
+  }
   assert.equal(await rpc('send', { type: 'shutdown' }), false);
   assert.equal(await rpc('send', { type: 'generate', agent: null }), false);
   const stream = (await fetch(origin + '/events', auth)).body.pipeThrough(new TextDecoderStream()).getReader();

@@ -60,9 +60,10 @@ const no = async () => false;
 const none = async () => null;
 const locked = async () => ({ ok: false as const, left: 0, wipe: false });
 const bookSaveNow = (text: string) => save('lmx.web.book', text);
-function bridge(platform: string): LmxBridge {
+function bridge(platform: string, ramDisk?: boolean): LmxBridge {
   return {
     web: true, platform, demo: false, onboard: false,
+    ramDisk, setRamDisk: enabled => rpc('ramDisk', null, enabled),
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     send: msg => rpc('send', false, msg),
     status: () => rpc('status', null),
@@ -112,7 +113,7 @@ async function connect() {
     for (const line of lines) {
       const event = JSON.parse(line);
       if (!started) {
-        window.lmx = bridge(event.platform);
+        window.lmx = bridge(event.platform, event.ramDisk);
         await import('./app.js');
         started = true;
       } else {

@@ -4,7 +4,7 @@ import { FileRef, drop as dropFiles, fileChip, forModel, fromDataUrl, ingest, mi
 import { EngineMsg, Step, ToolHandlers, agentHistory, type TurnNote, fileOf, patchToolGroup, patchToolRow, summary as stepSummary, toolGroup, toolRow } from './agent.js';
 import { clear, fmt, h, icon, logo, pcMark, fitRow, PC, KEY } from './dom.js';
 import { emptyCard, pixelText } from './empty.js';
-import { running, chooseFolder, downloadPanel, modelsFolder, variantsOf, watch, hasQwen4 } from './downloads.js';
+import { running, chooseFolder, downloadPanel, modelsFolder, variantsOf, watch, hasQwen4, ramDiskSummary } from './downloads.js';
 import { VIDEO_VOICES, voiceControl, voiceReady, voiceSettings } from './voices.js';
 import { copyButton, renderMarkdown, linkify } from './markdown.js';
 import { endStream, streamMarkdown } from './stream.js';
@@ -1952,6 +1952,18 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
       ),
       sec('storage', 'folder', 'Storage',
         h('div', { class: 'card set-card' },
+          window.lmx.ramDisk === undefined ? null : setRow('Automatic RAM disk',
+            'Use temporary RAM for new files only when disk space runs out. Keep 16 GiB available for inference. Existing files stay in place until deleted or the runtime ends.',
+            h('button', {
+              class: `switch ${window.lmx.ramDisk ? 'on' : ''}`, role: 'switch', 'aria-label': 'Automatic RAM disk', 'aria-checked': String(window.lmx.ramDisk), type: 'button',
+              onclick: async () => {
+                const value = await window.lmx.setRamDisk?.(!window.lmx.ramDisk);
+                if (value == null) return toast('Could not change the RAM disk setting.');
+                window.lmx.ramDisk = value;
+                renderModels();
+              },
+            }, h('span', { class: 'knob' }))),
+          window.lmx.ramDisk === undefined ? null : ramDiskSummary(),
           setRow('Model files folder', modelsFolder(), window.lmx.web ? null : h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { const err = await chooseFolder(); if (err) toast(err); renderModels(); } }, 'Change')),
         ),
       ),

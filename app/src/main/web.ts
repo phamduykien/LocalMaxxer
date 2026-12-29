@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { Downloads } from './downloads';
 import { EngineProcess } from './engine';
+import { RamDisk } from './ramdisk';
 
 const root = resolve(__dirname, '../../..');
 const ui = join(root, 'app/ui');
@@ -13,7 +14,10 @@ const home = resolve(process.env.LMX_PROFILE || join(homedir(), '.localmaxxer-we
 const exe = resolve(process.env.LMX_ENGINE || join(root, 'engine/target/release/lmx-engine' + (process.platform === 'win32' ? '.exe' : '')));
 const token = randomBytes(32).toString('hex');
 const engine = new EngineProcess(exe, { LMX_MODELS: models, LMX_ALLCORES: '1' });
+const ramDisk = process.platform === 'linux' && ['0', '1'].includes(process.env.LMX_RAMDISK ?? '')
+  ? new RamDisk(process.env.LMX_RAMDISK === '1') : undefined;
 const downloads = new Downloads(() => models, () => join(home, 'catalog.json'), {
+  ramDisk,
   home: () => join(home, 'downloader'), engine: () => exe, app: () => '',
 });
 const clients = new Set<ServerResponse>();
@@ -40,6 +44,10 @@ async function rpc(method: string, args: unknown[]) {
   const [arg, model, variant] = args;
   switch (method) {
     case 'status': return status;
+    case 'ramDisk':
+      if (!ramDisk || typeof arg !== 'boolean') return null;
+      ramDisk.enabled = arg;
+      return arg;
     case 'downloads': return { dir: models, items: await downloads.list() };
     case 'download': {
       if (typeof model !== 'string' || typeof variant !== 'string' || !downloads.find(model, variant)) return false;
@@ -82,7 +90,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + token) return res.writeHead(403).end();
     if (url === '/events') {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-      res.write(JSON.stringify({ platform: process.platform }) + '\n');
+      res.write(JSON.stringify({ platform: process.platform, ramDisk: ramDisk?.enabled }) + '\n');
       clients.add(res);
       res.on('close', () => clients.delete(res));
       return;
