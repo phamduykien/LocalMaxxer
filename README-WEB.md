@@ -1,5 +1,9 @@
 # LocalMaxxer Web
 
+[![Mở trong Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/phamduykien/LocalMaxxer/blob/main/LocalMaxxer.ipynb)
+
+Để chạy trên Colab, chọn runtime GPU hỗ trợ Vulkan, thêm `NGROK_AUTHTOKEN` vào **Secrets** và chọn **Run all**. Ô cuối tạo URL HTTPS tạm thời. Hãy dùng runtime cho phép tương tác chính qua web theo [quy định Colab](https://research.google.com/colaboratory/faq.html). Các bước bên dưới dành cho máy chủ Linux tự quản lý.
+
 LocalMaxxer Web chạy model trên máy chủ và hiển thị giao diện chat trong trình duyệt trên máy cá nhân. Máy chủ không cần màn hình, môi trường desktop hay Electron.
 
 Hướng dẫn này dùng máy chủ Linux và kết nối SSH. Nếu đã có sẵn tệp thực thi `lmx-engine` tương thích, bạn có thể bỏ qua bước biên dịch engine.
