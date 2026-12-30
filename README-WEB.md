@@ -4,6 +4,8 @@
 
 Để chạy trên Colab, chọn runtime GPU hỗ trợ Vulkan, thêm `NGROK_AUTHTOKEN` vào **Secrets** và chọn **Run all**. Ô cuối tạo URL HTTPS tạm thời. Hãy dùng runtime cho phép tương tác chính qua web theo [quy định Colab](https://research.google.com/colaboratory/faq.html). Các bước bên dưới dành cho máy chủ Linux tự quản lý.
 
+Nếu ô 1 báo lỗi APT 100, mở lại notebook từ liên kết trên và chạy lại từ ô 1 trong cùng phiên. Bản mới dùng Vulkan tools và Node.js cục bộ khi cần, chỉ gọi APT cho các gói hệ thống còn thiếu. Nếu vẫn lỗi, xem các dòng `E:` trong đầu ra hoặc chạy `!tail -n 40 /content/lmx-colab/apt-install.log` trong một ô mới.
+
 ### Tự động dùng RAMDisk khi SSD thiếu chỗ
 
 Tính năng mặc định tắt. Bật `USE_RAMDISK` ở ô **3b** trước khi khởi động hoặc đổi trực tiếp trong **Settings → Storage → Automatic RAM disk**. Lựa chọn trong web có hiệu lực cho các lượt tải tiếp theo đến khi server khởi động lại. Nếu đã gặp lỗi thiếu chỗ, bật tính năng rồi bấm **Retry**.
